@@ -134,11 +134,22 @@ papers and links from superseded PDFs. Previously cached pages can still show ol
 
 ### Related papers
 
-After a non-dry run the same job rebuilds candidate lists from the visible links in DB.
-It stores only IDs in `related_papers` and writes only changed lists. The overview
-reads up to three candidates. `?links=related` reads up to ten for the selected ranking
-and filter. The Worker recalculates scores from current links, so a list can shrink
-until the next refresh. Run the job again to rebuild after restoring a backup.
+If the reference index is already populated, apply the schema block above to DB again
+before deploying. The statements use `IF NOT EXISTS`, so this adds `related_papers`
+without clearing existing links. Run **Paper references** once with `dry_run` unchecked
+or wait for the next enabled daily run. No SQLite import or extra scheduled job is needed.
+
+After each non-dry run, even when no bibliographies were due, the runner rebuilds
+candidate lists from the current links in DB. This picks up withdrawals and also
+repairs a partial refresh on the next run. It stores only IDs in `related_papers`,
+writes only changed lists and deletes obsolete ones. A second run on unchanged data
+should log `Related paper lists changed: 0`. During the initial backfill recommendations
+reflect only the links indexed so far.
+
+The overview reads up to three candidates. `?links=related` reads up to ten for the
+selected ranking and filter. The Worker recalculates scores from current links, so a
+list can shrink until the next refresh. After restoring a backup, rebuild the reference
+index as above to regenerate both links and recommendations.
 
 Two papers need at least two shared links in total. For shared references and
 co-citations separately, divide the intersection size by the geometric mean of the
