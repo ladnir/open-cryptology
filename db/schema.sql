@@ -781,6 +781,11 @@ CREATE TABLE IF NOT EXISTS paper_references (
   PRIMARY KEY (citing_id, cited_id)
 ) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS paper_references_cited ON paper_references(cited_id, citing_id);
+-- Rebuilt from current links by pipeline/related.py. Only candidate IDs are cached.
+CREATE TABLE IF NOT EXISTS related_papers (
+  paper_id   TEXT PRIMARY KEY,
+  candidates TEXT NOT NULL
+) WITHOUT ROWID;
 -- End paper references
 
 -- bot owners (2026-12): worker/src/bots.ts, docs/ACCOUNTS.md "Bot accounts". Run on an existing database,

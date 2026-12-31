@@ -132,6 +132,20 @@ To spot-check a pair, get a row with
 when a paper has a visible match in either direction. The Worker filters out withdrawn
 papers and links from superseded PDFs. Previously cached pages can still show older lists.
 
+### Related papers
+
+After a non-dry run the same job rebuilds candidate lists from the visible links in DB.
+It stores only IDs in `related_papers` and writes only changed lists. The overview
+reads up to three candidates. `?links=related` reads up to ten for the selected ranking
+and filter. The Worker recalculates scores from current links, so a list can shrink
+until the next refresh. Run the job again to rebuild after restoring a backup.
+
+Two papers need at least two shared links in total. For shared references and
+co-citations separately, divide the intersection size by the geometric mean of the
+two list sizes, using zero for missing data. Each term gets 45% and a direct citation
+in either direction adds 10% once. The single-signal rankings omit the bonus.
+Only ePrint links enter the calculation. A paper's Semantic Scholar total is separate.
+
 ## Weekly citation counts
 
 The **Semantic Scholar citations** workflow (`.github/workflows/citations.yml`) runs

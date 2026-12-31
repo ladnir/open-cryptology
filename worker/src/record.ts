@@ -16,7 +16,7 @@ export interface RecordBody {
   head: Val;
   abstract: string | null;
   /** The selected citation list replaces just the abstract. */
-  paperLinks?: { tabs: Html; list?: Html } | null;
+  paperLinks?: { tabs: Html; list?: Html; suggestions?: Html } | null;
   pdfHref: string | null;
   /** The side column, under PDF and Follow: a note, the versions, the reads chart, small links. */
   note?: Val;
@@ -50,6 +50,8 @@ export function recordBody(r: RecordBody): Html {
       ${r.links}
     </div>
     ${r.more}
+    ${r.paperLinks && !!r.citations?.total && html`<p class="small text-muted mt-2 citation-note">Cited by counts matches on Open Cryptology. The chart uses Semantic Scholar.</p>`}
+    ${r.paperLinks?.suggestions}
   </div>
 </div>
 ${scansSection(r.scans, r.url)}

@@ -1,4 +1,5 @@
 // Links between ePrint papers, independent of Semantic Scholar's totals.
+import { relatedPapers } from "./related";
 import { isOverloaded } from "./burst";
 import { listCounts } from "./counts";
 import { parseAuthors, type Env } from "./db";
@@ -7,9 +8,9 @@ import { hasTex } from "./layout";
 import { pager, paperRow, pills, rows } from "./ui";
 
 const PER_PAGE = 20;
-type Direction = "cited-by" | "references";
+type Direction = "cited-by" | "references" | "related";
 interface Match { id: string; title: string; authors: string }
-interface Links { tabs: Html; list?: Html; katex?: boolean }
+interface Links { tabs: Html; list?: Html; suggestions?: Html; katex?: boolean }
 
 // A new PDF invalidates its outgoing links even before the next indexing run.
 const FROM = `FROM paper_references r
@@ -22,8 +23,8 @@ const outgoing = `${FROM} AND r.citing_id = ?1`;
 
 export async function paperLinks(env: Env, id: string, url: URL): Promise<Links | null> {
   const requested = url.searchParams.get("links");
-  const view = requested === "cited-by" || requested === "references" ? requested : null;
-  // One query in the overview's existing batch. Load related titles only on demand.
+  const view = requested === "cited-by" || requested === "references" || requested === "related" ? requested : null;
+  // Count both directions in the overview's existing batch.
   let counts: { cited: number; refs: number } | null;
   try {
     counts = await env.DB.prepare(`SELECT
@@ -40,8 +41,18 @@ export async function paperLinks(env: Env, id: string, url: URL): Promise<Links 
     { label: "Overview", href: `/${id}`, current: !view },
     { label: "Cited by", count: counts.cited, href: href("cited-by"), current: view === "cited-by" },
     { label: "References", count: counts.refs, href: href("references"), current: view === "references" },
+    { label: "Related papers", href: href("related"), current: view === "related" },
   ]);
-  if (!view) return { tabs };
+  if (!view || view === "related") {
+    try {
+      const related = await relatedPapers(env, id, view ? url : null, FROM);
+      return { tabs, ...related };
+    } catch (e) {
+      if (isOverloaded(e)) throw e;
+      console.error("related papers", e instanceof Error ? e.message : e);
+      return view ? { tabs, list: html`<p class="mt-3">Related papers are temporarily unavailable.</p>` } : { tabs };
+    }
+  }
 
   const cited = view === "cited-by";
   const pages = Math.max(1, Math.ceil((cited ? counts.cited : counts.refs) / PER_PAGE));

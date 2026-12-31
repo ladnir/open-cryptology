@@ -11,6 +11,7 @@ from collections import defaultdict
 from datetime import date, timedelta
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from related import refresh  # noqa: E402
 from common import log  # noqa: E402
 from extract_text import MAX_PAGE, LocalD1, page_rowid, text_key  # noqa: E402
 from harvest_remote import DEFAULT_ACCOUNT, DEFAULT_DB, D1, now_iso  # noqa: E402
@@ -171,6 +172,8 @@ def main():
     else:
         db, text = LocalD1("DB"), LocalD1("TEXT")
     sync(db, text, args.limit, args.dry_run)
+    if not args.dry_run:
+        log("Related paper lists changed:", refresh(db))
 
 
 if __name__ == "__main__":

@@ -177,7 +177,7 @@ const CC = "x-oc-cache-control";
 const ACTION_PARAMS = ["upload", "comment", "scan", "bot"];
 /** Parameters that change a paper page (the discussion and reference lists); any others are left
  *  out of the cache key, so ?utm_source=chatgpt.com shares the plain page's copy. */
-export const PAGE_PARAMS = ["page", "show", "thread", "links", "links_page"];
+export const PAGE_PARAMS = ["page", "show", "thread", "links", "links_page", "related_rank", "indirect"];
 
 const SESSION_RE = /(?:^|;\s*)__Host-oc_session=/;
 

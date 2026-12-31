@@ -1,5 +1,6 @@
 """Offline bibliography matching and incremental updates against both SQLite schemas."""
 
+import json
 import sqlite3
 import sys
 import unittest
@@ -7,6 +8,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from extract_text import page_rowid  # noqa: E402
+from related import refresh  # noqa: E402
 from references import Catalog, sync  # noqa: E402
 from test_citations import Database  # noqa: E402
 
@@ -108,6 +110,40 @@ class Updates(unittest.TestCase):
         self.text.execute("UPDATE docs SET extracted_at='v2'")
         self.assertEqual(sync(self.db, self, 2), (2, 2))
         self.assertCountEqual(self.links(), [("2024/001", "2024/002"), ("2024/002", "2024/001")])
+
+
+class Related(unittest.TestCase):
+    def test_shortlists_and_invalidation(self):
+        db = Database()
+        self.addCleanup(db.conn.close)
+        ids = [f"2024/{n:03}" for n in range(1, 18)]
+        seed, ref, source, *others = ids
+        for i in ids:
+            db.paper(i, i)
+            db.conn.execute("INSERT INTO reference_sources VALUES (?, 'abc', 'v1', 'v1')", (i,))
+        db.conn.execute("UPDATE papers SET pdf_sha256='ABC', pdf_key='pdf'")
+        # One common reference and one common citing paper. Only the last
+        # two candidates have no direct citation to the seed.
+        edges = [(i, ref) for i in [seed, *others]] + [(source, i) for i in [seed, *others]]
+        edges.extend((i, seed) for i in others[:-2])
+        db.conn.executemany("INSERT INTO paper_references VALUES (?, ?)", edges)
+        self.assertGreater(refresh(db), 0)
+        self.assertEqual(refresh(db), 0)
+
+        def lists():
+            rows = db.query("SELECT candidates FROM related_papers WHERE paper_id=?", (seed,))
+            return json.loads(rows[0][0]) if rows else {}
+
+        self.assertEqual(lists()["best_indirect"], others[-2:])
+        self.assertEqual(lists()["shared"][:2], others[-2:])
+        self.assertEqual(lists()["together"], [ref, *others[:9]])
+        self.assertEqual(len(lists()["best"]), 10)
+        db.conn.execute("UPDATE papers SET withdrawn=1 WHERE id=?", (others[-1],))
+        refresh(db)
+        self.assertEqual(lists()["best_indirect"], [others[-2]])
+        db.conn.execute("UPDATE papers SET pdf_sha256='def' WHERE id=?", (source,))
+        refresh(db)
+        self.assertEqual(lists(), {"best": [ref], "together": [ref]})
 
 
 if __name__ == "__main__":
