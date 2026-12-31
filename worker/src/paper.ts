@@ -143,7 +143,7 @@ function connectedPapersLink(id: string | undefined, title: string): Html | "" {
   const slug = title.replace(/[^a-z0-9]+/gi, "-").slice(0, 120).replace(/^-|-$/g, "") || "paper";
   const url = `https://www.connectedpapers.com/main/${id.toLowerCase()}/${slug}/graph`;
   return html`<a href="${url}" target="_blank" rel="noopener noreferrer"
-    title="Explore this paper on Connected Papers" aria-label="Graph explore on Connected Papers (opens in a new tab)">Graph explore →</a>`;
+    title="Explore this paper on Connected Papers" aria-label="Graph explore on Connected Papers (opens in a new tab)">Graph explore ↗</a>`;
 }
 
 /** The license, last of the side column's links; its full name is the tooltip. */
