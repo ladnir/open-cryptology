@@ -81,3 +81,57 @@ test("citing papers are paginated newest first by numeric ID, separately from co
   assert.match(last, /class="result-title tex" href="\/2025\/980"/);
   assert.match(last, /href="\/2023\/001\?links=cited-by" rel="prev"/);
 });
+
+test("arXiv references share the list, not search, local paper counts or backlinks", async () => {
+  const t = await testWorker();
+  paper(t, "2024/001");
+  paper(t, "2024/002");
+  const url = "/2024/001?links=references";
+  function add(id: string, local: string | null, byId: number) {
+    t.d1.run("INSERT INTO arxiv_references VALUES ('2024/001', ?1, ?2, ?3, ?4, ?5)",
+      id, local, "Title <X> & Y", '["Zoë & Ada"]', byId);
+  }
+  add("quant-ph/0101001", null, 1);
+  const only = await t.text(url);
+  assert.match(only, /References <span>1<\/span>/);
+  assert.match(only, /https:\/\/arxiv\.org\/abs\/quant-ph\/0101001/);
+  assert.match(only, /Title &lt;X&gt; &amp; Y/);
+  assert.match(only, /Zoë &amp; Ada/);
+  assert.match(only, /ID match/);
+  assert.doesNotMatch(only, /class="paper-n"|href="\/null/);
+  assert.doesNotMatch(await t.text("/2024/001"), /arxiv\.org\/abs/);
+
+  cites(t, "2024/001", "2024/002");
+  add("2401.00123", "2024/002", 1);
+  add("2310.10111", null, 0);
+  const mixed = await t.text(url);
+  assert.match(mixed, /References <span>3<\/span>/);
+  assert.equal(mixed.match(/class="result-title tex"/g)?.length, 3);
+  assert.match(mixed, /href="\/2024\/002\?links=cited-by".*arxiv\.org\/abs\/2401\.00123/);
+  assert.match(mixed, /Title and author match/);
+  assert.match(await t.text("/2024/002?links=cited-by"), /Cited by <span>1<\/span>/);
+
+  t.d1.run("UPDATE papers SET withdrawn = 1 WHERE id = '2024/002'");
+  assert.doesNotMatch(await t.text(url), /2401\.00123/);
+  t.d1.run("UPDATE papers SET pdf_sha256 = 'new' WHERE id = '2024/001'");
+  assert.doesNotMatch(await t.text(url), /Paper sections/);
+});
+
+test("mixed reference pagination crosses from local papers to external records without repeats", async () => {
+  const t = await testWorker();
+  paper(t, "2024/001");
+  for (let n = 100; n < 119; n++) {
+    paper(t, "2024/" + n);
+    cites(t, "2024/001", "2024/" + n);
+  }
+  for (const id of ["2301.12345", "2501.12345"])
+    t.d1.run("INSERT INTO arxiv_references VALUES ('2024/001', ?1, NULL, 'External', '[]', 1)", id);
+  const first = await t.text("/2024/001?links=references");
+  assert.match(first, /References <span>21<\/span>/);
+  assert.match(first, /2501\.12345/);
+  assert.doesNotMatch(first, /2301\.12345/);
+  const last = await t.text("/2024/001?links=references&links_page=2");
+  assert.match(last, /2301\.12345/);
+  assert.doesNotMatch(last, /2501\.12345/);
+  assert.equal(last.match(/class="result-title tex"/g)?.length, 1);
+});

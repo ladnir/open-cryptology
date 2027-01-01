@@ -105,7 +105,7 @@ then to pick up papers posted to ePrint later (`--local` for the dev database).
 ## Internal paper references
 
 On an ePrint paper, **Cited by** lists other ePrint papers here that cite it.
-**References** follows the same links in reverse. Both counts are distinct papers.
+**References** lists the papers it cites, including optional arXiv matches. Both counts are distinct papers.
 The charts still use [Semantic Scholar totals](#weekly-citation-counts), which cover a different corpus.
 
 `pipeline/references.py` reads the existing TEXT database and writes matched pairs to
@@ -114,8 +114,8 @@ URLs or an unambiguous normalized title with nearby author names. It skips short
 and self-links. Missing PDFs, extraction errors and renamed papers leave gaps, and a
 mention can be mistaken for a citation. No PDFs are downloaded.
 
-1. Apply the additive statements to DB before deploying. Extract them with
-   `sed -n '/^-- Internal paper references/,/^-- End paper references/p' db/schema.sql`.
+1. Apply both reference tables and the source tracking table to DB before deploying. Extract them with
+   `sed -n '/^-- Internal paper references/,/^-- End arXiv references/p' db/schema.sql`.
 2. Try `python3 -I pipeline/references.py --limit 50 --dry-run` with populated local DB and TEXT
    bindings. Omit `--dry-run` to save. The **Paper references** workflow does the same on
    production with `--remote`, using the same credentials as **Paper text**.
@@ -131,6 +131,37 @@ To spot-check a pair, get a row with
 `/<citing_id>?links=references` and `/<cited_id>?links=cited-by`. The tabs appear only
 when a paper has a visible match in either direction. The Worker filters out withdrawn
 papers and links from superseded PDFs. Previously cached pages can still show older lists.
+
+### Optional arXiv references
+
+A work can appear in a bibliography without joining the search index. The Worker serves
+these links from DB. Only the offline indexer needs the metadata snapshot.
+
+1. Apply the **arXiv references** block to DB before deploying the Worker, even if
+   enrichment is off. On a database that already has internal references, extract just
+   the new statements with
+   `sed -n '/^-- arXiv references/,/^-- End arXiv references/p' db/schema.sql`.
+2. Set `INDEX_ARXIV_REFERENCES=true` to enable enrichment in the **Paper references**
+   workflow. On a cache miss the runner downloads the public
+   [Cornell arXiv metadata snapshot](https://www.kaggle.com/datasets/Cornell-University/arxiv)
+   (about 2 GB compressed) and builds a SQLite lookup cached for the UTC week.
+   This step runs before the D1 credentials are provided. A failed download or build
+   stops the run before any links are replaced.
+3. For a local dry run, download the same ZIP to `data/arxiv.zip` and run
+   `python3 -I pipeline/arxiv_metadata.py data/arxiv.zip data/arxiv.sqlite`, then
+   `python3 -I pipeline/references.py --arxiv data/arxiv.sqlite --limit 50 --dry-run`.
+   Keep both files out of Git. To reprocess previously indexed sources immediately,
+   run `UPDATE reference_sources SET indexed_at = '2000-01-01'` once and follow the
+   normal backfill above. Otherwise existing sources pick up changes on their next refresh.
+   Running without a lookup replaces each processed source with ePrint matches only.
+
+Explicit arXiv identifiers can match any subject. For references without an ID,
+the title and author matcher considers Cryptography and Security and Information
+Theory, including cross-lists. Withdrawn records flagged in the snapshot are skipped.
+An unambiguous normalized title with overlapping author evidence joins an arXiv
+record to an ePrint paper. Both links share one row and the local paper gets one
+backlink. External-only rows have no local discussion, reads or backlink. Renamed
+versions can still appear twice. The table is rebuildable and excluded from backups.
 
 ## Weekly citation counts
 

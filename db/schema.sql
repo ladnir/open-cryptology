@@ -766,7 +766,7 @@ CREATE INDEX IF NOT EXISTS citation_snapshots_week ON citation_snapshots(week);
 -- End citation snapshots
 
 -- Internal paper references (pipeline/references.py). On an existing database run:
---   sed -n '/^-- Internal paper references/,/^-- End paper references/p' db/schema.sql
+--   sed -n '/^-- Internal paper references/,/^-- End arXiv references/p' db/schema.sql
 -- Keep the source PDF identity once, including for bibliographies with no matches.
 CREATE TABLE IF NOT EXISTS reference_sources (
   paper_id     TEXT PRIMARY KEY,
@@ -782,6 +782,19 @@ CREATE TABLE IF NOT EXISTS paper_references (
 ) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS paper_references_cited ON paper_references(cited_id, citing_id);
 -- End paper references
+
+-- arXiv references. An ePrint cross-listing shares the native row and its reverse link.
+CREATE TABLE IF NOT EXISTS arxiv_references (
+  citing_id TEXT NOT NULL,
+  arxiv_id  TEXT NOT NULL,
+  eprint_id TEXT,
+  title     TEXT NOT NULL,
+  authors   TEXT NOT NULL,
+  by_id     INTEGER NOT NULL,
+  PRIMARY KEY (citing_id, arxiv_id),
+  UNIQUE (citing_id, eprint_id)
+) WITHOUT ROWID;
+-- End arXiv references
 
 -- bot owners (2026-12): worker/src/bots.ts, docs/ACCOUNTS.md "Bot accounts". Run on an existing database,
 -- before the code that needs it, with:
